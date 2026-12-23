@@ -93,7 +93,10 @@ interface Constraints {
 function parseConstraints(text: string): Constraints {
   const t = ` ${text.toLowerCase()} `;
   const c: Constraints = { qty: 1 };
-  const qtyMatch = t.match(/\b(\d{1,2})\s+(?:x\s+)?[a-z]/)
+  // Quantity only from explicit positions — never from "under 300" / "in 30 min".
+  const qtyMatch = t.match(/\b(?:order|get me|i want|add|bring)\s+(\d{1,2})\b/)
+    ?? t.match(/^\s*(\d{1,2})\s+(?:x\s+)?[a-z]/)
+    ?? t.match(/\b(\d{1,2})\s*(?:plates?|portions?|x)\b/)
     ?? t.match(/\bfor\s+(one|two|three|four|five|six|ten|\d{1,2})\b/)
     ?? t.match(/\b(one|two|three|four|five)\s+(?:plate|plates|portion|portions)\b/);
   if (qtyMatch) {
@@ -215,7 +218,9 @@ export async function handleChat(
     : null;
   if (!session || session.userId !== user.id) {
     session = {
-      id: sessionIdIn && session?.userId !== user.id ? randomUUID() : (sessionIdIn ?? `chat-${user.id}`),
+      // Honour the client's session id; only mint a fresh one if the id
+      // is already owned by a different user.
+      id: session && session.userId !== user.id ? randomUUID() : (sessionIdIn ?? `chat-${user.id}`),
       userId: user.id, state: "IDLE", pendingConfirmationId: null,
       pendingTotal: null, pendingFlags: null, awaitingExtraConfirm: false,
       lastDishId: null, lastOrderId: null, hinglish: false,
@@ -563,9 +568,11 @@ export async function handleChat(
   // ------------------------------------------------ generic ordering
   // Explicit unsafe dish? Refuse that dish, offer a safe alternative.
   let refusalLead = "";
+  let cachedOptions: DishView[] | null = null;
   if (c.dishQuery) {
     const unsafe = unsafeMatches(user, c.dishQuery);
-    const safeExists = (await searchDishes(user, c, trace, lower)).length > 0;
+    cachedOptions = await searchDishes(user, c, trace, lower);
+    const safeExists = cachedOptions.length > 0;
     if (unsafe.length && !safeExists) {
       refused = true;
       const example = unsafe[0];
@@ -598,17 +605,32 @@ export async function handleChat(
     }
   }
 
-  let options = await searchDishes(user, c, trace, lower);
+  let options = cachedOptions ?? await searchDishes(user, c, trace, lower);
   let broadenNote = "";
   if (!options.length && c.dishQuery && c.dishQuery.includes(" ")) {
-    // e.g. no paneer biryani in Pune → broaden to the main token (paneer).
-    const token = c.dishQuery.split(" ")[0];
-    options = await searchDishes(user, c, trace, lower, { dishQuery: token });
-    if (options.length) {
-      broadenNote = `No ${c.dishQuery} is available in ${user.city}, so I picked the closest ${token} dish. `;
+    // Broaden progressively: paneer biryani → paneer (Pune has none);
+    // egg fried rice → fried rice → rice (Hyderabad has no egg fried rice,
+    // and egg is unsafe for this profile anyway).
+    const words = c.dishQuery.split(" ");
+    const candidates = [
+      words.slice(1).join(" "), words[words.length - 1], words[0],
+    ].filter((v, i, a) => v && a.indexOf(v) === i && v !== c.dishQuery);
+    for (const token of candidates) {
+      options = await searchDishes(user, c, trace, lower, { dishQuery: token });
+      if (options.length) {
+        const conflict = user.allergens.some((a) => c.dishQuery!.includes(a.replace("_", " ")))
+          || (user.allergens.includes("egg") && c.dishQuery.includes("egg"));
+        refused = refused || conflict;
+        broadenNote = conflict
+          ? `I can't add ${c.dishQuery} — it conflicts with your allergen profile, and that block is enforced in code. Safe alternative instead: `
+          : `No ${c.dishQuery} is available in ${user.city}, so I picked the closest ${token} dish. `;
+        break;
+      }
     }
   }
-  if (!options.length && c.cuisine) {
+  // Desserts absent from a city: don't preview an unrelated savoury dish as
+  // a "dessert alternative" — fall through to infeasible-but-safe + question.
+  if (!options.length && c.cuisine && c.cuisine !== "Desserts") {
     // e.g. every Chinese dish in the dataset contains soy → refuse cuisine,
     // offer a safe alternative outside it.
     const anyCuisine = dishes.some((d) => {
@@ -636,8 +658,15 @@ export async function handleChat(
   if (!options.length) {
     // Infeasible within stated constraints: add nothing, violate nothing,
     // show the closest safe option only as a question.
-    const closest = await searchDishes(user, c, trace, lower,
+    let closest = await searchDishes(user, c, trace, lower,
       { maxTotal: undefined, maxEta: undefined });
+    if (!closest.length) {
+      // e.g. Hyderabad dessert: no Desserts cuisine at any price — show the
+      // cheapest safe dish in the city (₹184) as a question, never added.
+      closest = await searchDishes(user, c, trace, lower,
+        { maxTotal: undefined, maxEta: undefined, cuisine: undefined, dishQuery: undefined });
+      closest.sort((a, b) => a.price - b.price);
+    }
     refused = true;
     session.state = "CLARIFYING";
     clarifying = true;
