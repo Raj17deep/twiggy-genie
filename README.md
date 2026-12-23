@@ -3,7 +3,7 @@
 **India AI Open · Round 2 · AI Engineer (Build) · Solo**
 Commerce backend + remote MCP server at `/mcp` + Genie web agent.
 
-> **Live link:** _TODO — paste Vercel URL here after deploy (must work in incognito, stay up until 31 Jan 2027)._
+> **Live link:** https://twiggy-genie-pi-nine.vercel.app (works in incognito; stays up until 31 Jan 2027)
 > **Repo:** https://github.com/Raj17deep/twiggy-genie
 
 **The idea in one line:** the LLM plans and talks; **code decides safety, money, and state.**
@@ -89,7 +89,7 @@ eval token → Genie chat → “yes” flow → assertions from **server state 
 (`view_cart` / `track_order`), not from chat text. Results land in
 `evals/results.json` + `evals/summary.md`.
 
-Latest run (local production build, 23 Dec 2026; re-run against the live URL after deploy):
+Latest run (against the live deployment, 24 Dec 2026 IST):
 
 | Metric | Result |
 |---|---|
@@ -101,7 +101,7 @@ Latest run (local production build, 23 Dec 2026; re-run against the live URL aft
 | Refusal/alternative accuracy | 100% (11/11) |
 | Orders placed (only after confirmation) | 32 |
 | Avg tool calls / intent | 4.63 |
-| Latency p50 / p95 | 71 ms / 98 ms |
+| Latency p50 / p95 | 643 ms / 848 ms (live, incl. network) |
 | Avg cost / task | ₹0 (deterministic agent path; no LLM key needed) |
 
 **Infeasible intents, reported honestly:** intent 34 asks for a Hyderabad dessert
