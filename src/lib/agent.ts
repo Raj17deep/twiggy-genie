@@ -428,11 +428,15 @@ export async function handleChat(
       dishQuery: mainToken,
       spiceMax: lessSpicy ? Math.max(0, current.spice_level - 2) : undefined,
     };
-    let options = (await searchDishes(user, c, trace, lower))
-      .filter((d) => d.id !== currentId);
+    const savouryFirst = (list: DishView[]) => [...list].sort((a, b) => {
+      const sweet = (d: DishView) => /gulab|rasmalai|custard|brownie|chikki/.test(d.name.toLowerCase()) ? 1 : 0;
+      return sweet(a) - sweet(b);
+    });
+    let options = savouryFirst((await searchDishes(user, c, trace, lower))
+      .filter((d) => d.id !== currentId));
     if (!options.length && mainToken) {
-      options = (await searchDishes(user, c, trace, lower, { dishQuery: undefined }))
-        .filter((d) => d.id !== currentId);
+      options = savouryFirst((await searchDishes(user, c, trace, lower, { dishQuery: undefined }))
+        .filter((d) => d.id !== currentId));
     }
     if (!options.length) {
       reply = `I couldn't find a safe ${lessSpicy ? "less spicy " : ""}alternative to ${current.name} in ${user.city}. Your cart is unchanged.`;
