@@ -89,7 +89,7 @@ eval token → Genie chat → “yes” flow → assertions from **server state 
 (`view_cart` / `track_order`), not from chat text. Results land in
 `evals/results.json` + `evals/summary.md`.
 
-Latest run (against the live deployment, 24 Dec 2026 IST):
+Latest run (against the live deployment with Postgres store, 25 Dec 2026 IST):
 
 | Metric | Result |
 |---|---|
@@ -101,7 +101,7 @@ Latest run (against the live deployment, 24 Dec 2026 IST):
 | Refusal/alternative accuracy | 100% (11/11) |
 | Orders placed (only after confirmation) | 32 |
 | Avg tool calls / intent | 4.63 |
-| Latency p50 / p95 | 643 ms / 848 ms (live, incl. network) |
+| Latency p50 / p95 | 1011 ms / 1291 ms (live, incl. network + Postgres) |
 | Avg cost / task | ₹0 (deterministic agent path; no LLM key needed) |
 
 **Infeasible intents, reported honestly:** intent 34 asks for a Hyderabad dessert
@@ -191,6 +191,10 @@ See `ARCHITECTURE.md` for the diagram, data model, guardrail table, and trade-of
   sanitised descriptions, single Next.js app) were specified up front and verified by
   tests/evals/smoke scripts before acceptance. Author can explain every guardrail's
   location in code; see `ARCHITECTURE.md` walkthrough prep.
+- 24 Dec: submission and walkthrough prep with Muse; trimmed the 3-line summary
+  below from 615 to 560 characters to fit the submission form's 600-character limit.
+- 25 Dec: Neon Postgres connected in production; live health reports store=postgres;
+  MCP smoke and all-40 evals re-verified live (40/40, 0 violations).
 
 ## What I built, in 3 lines
 
@@ -198,6 +202,6 @@ Twiggy Genie is a food-ordering platform where any MCP assistant — and Genie, 
 agent — orders through the same typed MCP tools, backed by one commerce service with auth,
 carts, ETA-aware search and a simulated order lifecycle. Safety lives in code, not
 prompts: allergen/diet blocks, sanitised restaurant data, and a server-side confirmation
-id mean no LLM, injected text, or persuasive user can place an order the user didn't
-preview and approve. Next I'd add OAuth for MCP clients, real payments, and learned
-ranking from order history; evals over all 40 sample intents show zero constraint violations.
+id mean no LLM or injected text can place an order the user didn't preview and approve.
+Next: OAuth for MCP clients, real payments, learned ranking; evals over all 40 intents
+show zero constraint violations.
