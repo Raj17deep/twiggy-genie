@@ -10,7 +10,8 @@
     "test": "vitest run",
     "eval": "node scripts/eval.mjs",
     "smoke:mcp": "node scripts/mcp-smoke.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "eval:paraphrase": "node scripts/eval-paraphrase.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

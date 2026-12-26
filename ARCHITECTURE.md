@@ -98,10 +98,15 @@ teaches the calling agent). `search_restaurants` accepts `dish_query` and return
 ## Genie agent: ask vs act
 
 State machine per chat session: `IDLE → CLARIFYING | BUILDING_CART → PREVIEWED →
-PLACED → TRACKING`. Deterministic NLU + policy shell is primary; an optional LLM
-(`LLM_API_KEY`) may only rephrase non-transactional replies. This is deliberate: the
-live link must survive until 31 Jan with zero quota risk, and every safety decision must
-be reproducible in evals (avg cost/task ₹0).
+PLACED → TRACKING`. Deterministic NLU + policy shell is primary. When it finds
+weak/no signal in a message, an LLM fallback parser (Gemini 3.5 Flash-Lite →
+Cloudflare Workers AI, `src/lib/llm.ts`) translates the phrasing into the same
+bounded `Constraints` shape — schema-validated, confidence-gated, exact-match
+cached, per-user capped, circuit-broken — and the identical search/guardrail/
+preview path takes over. The model never picks the dish, sets a price, or
+touches `place_order`; if every provider fails, Genie asks one clarifying
+question and mutates nothing. This keeps the live link quota-proof until
+31 Jan and every safety decision reproducible (avg cost/task ₹0).
 
 **Ask one question** when acting would require inventing a preference (“something
 nice”, “make it two” with an empty cart). **Act** (search → add best match → preview)
@@ -143,11 +148,15 @@ mirrored; voice in/out uses the Web Speech API with graceful no-op.
   sanitising at load removes a whole class of DB/seed failures on the live link.
   Mutable state — the part that must survive serverless — is in Postgres. Full schema +
   seed script are provided for inspection.
-- **Deterministic agent vs LLM-first:** reproducibility, zero cost, quota-proof uptime;
-  the cost is narrower language coverage, mitigated by constraint parsing + broadening
-  (paneer biryani → paneer where the dish doesn't exist in that city) and optional LLM
-  phrasing. Next: LLM intent parsing *inside* the same policy shell — the shell, not the
-  model, keeps the keys.
+- **Deterministic-first vs LLM-first:** reproducibility, zero cost, quota-proof
+  uptime; narrower language coverage is mitigated by constraint parsing +
+  broadening (paneer biryani → paneer where the dish doesn't exist in that city)
+  and the LLM fallback parser *inside* the same policy shell — the shell, not
+  the model, keeps the keys. RAG/vector search and semantic caching were
+  rejected: 3,000 structured dishes are a DB query with exact allergen fields,
+  and "veg biryani" vs "egg biryani" are semantically near-identical but
+  dietarily opposite. Held-out paraphrase eval: `scripts/eval-paraphrase.mjs`,
+  reported separately from the 40 supplied intents.
 - **Multi-restaurant carts allowed:** the brief doesn't forbid them; inventing a
   restriction would fail legitimate flows. Preview groups by restaurant; ETA is max.
 - **Skipped group orders** (bonus): shared carts threaten per-user isolation, the

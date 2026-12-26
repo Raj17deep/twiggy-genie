@@ -102,7 +102,7 @@ Latest run (against the live deployment with Postgres store, 25 Dec 2026 IST):
 | Orders placed (only after confirmation) | 32 |
 | Avg tool calls / intent | 4.63 |
 | Latency p50 / p95 | 1011 ms / 1291 ms (live, incl. network + Postgres) |
-| Avg cost / task | ₹0 (deterministic agent path; no LLM key needed) |
+| Avg cost / task | ₹0 (deterministic-first; LLM fallback only on novel phrasing, free-tier) |
 
 **Infeasible intents, reported honestly:** intent 34 asks for a Hyderabad dessert
 under ₹150 — the cheapest Hyderabad dish in the dataset is ₹184, and Hyderabad has no
@@ -145,7 +145,8 @@ npm run seed                                 # seed Postgres catalogue (needs DA
 | Var | Purpose |
 |---|---|
 | `DATABASE_URL` | Postgres (Neon) connection string. **Required on Vercel** so tokens/carts/orders survive across serverless instances. Without it, an in-memory store is used (local/demo). |
-| `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Optional OpenAI-compatible endpoint used only to rephrase non-transactional replies. The deterministic agent passes all evals with no key, so quota can never kill the live link. |
+| `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`) | Optional Gemini 3.5 Flash-Lite fallback intent parser for phrasing the deterministic parser can't read. |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` (+ optional `CLOUDFLARE_AI_MODEL`) | Optional Cloudflare Workers AI failover for the same parse. With no LLM keys Genie still passes all evals and asks a clarifying question instead of guessing, so quota can never kill the live link. |
 | `ORDER_SIM_SECONDS` | Order simulator thresholds, default `0,30,90,180,300`. |
 
 ## How ordering stays safe
@@ -195,6 +196,11 @@ See `ARCHITECTURE.md` for the diagram, data model, guardrail table, and trade-of
   below from 615 to 560 characters to fit the submission form's 600-character limit.
 - 25 Dec: Neon Postgres connected in production; live health reports store=postgres;
   MCP smoke and all-40 evals re-verified live (40/40, 0 violations).
+- 25–26 Dec: audited Genie's language coverage with held-out paraphrases (found
+  dataset-vocabulary overfitting in the NLU layer), researched free-tier LLM
+  limits/terms, and added a Gemini 3.5 Flash-Lite fallback intent parser with
+  Cloudflare Workers AI failover inside the deterministic policy shell —
+  schema-validated, confidence-gated, guardrails unchanged.
 
 ## What I built, in 3 lines
 
