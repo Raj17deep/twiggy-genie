@@ -4,30 +4,41 @@ One Next.js (App Router, TypeScript) app serves the web UI, the REST commerce AP
 `POST /api/eval/token`, and the MCP server at `/mcp`. One origin, one deploy, one
 service layer — so Genie, Claude, Cursor and the web UI can never diverge on guardrails.
 
-```
-┌──────────────┐  ┌────────────────┐  ┌──────────────────────┐
-│  Genie web   │  │ Claude Desktop │  │ Hidden tests / evals │
-│  (chat UI)   │  │ Cursor / Insp. │  │                      │
-└──────┬───────┘  └───────┬────────┘  └──────────┬───────────┘
-       │ SSE chat         │ MCP Streamable HTTP  │ eval token + MCP
-       ▼                  ▼  (bearer per user)   ▼
-┌──────────────────────────────────────────────────────────────┐
-│ Next.js route handlers                                        │
-│  /api/chat   /mcp   /api/eval/token   /api/* (REST commerce)  │
-├──────────────────────────────────────────────────────────────┤
-│ Genie agent shell (deterministic policy + optional LLM        │
-│ phrasing) ──dispatchTool()──▶ Typed tools (zod in/out schemas)│
-├──────────────────────────────────────────────────────────────┤
-│ Commerce service layer (ONE implementation)                   │
-│  search · menu · cart · preview/place · track/cancel          │
-│  guardrails: allergen · diet · closed · ₹2,000 · budget ·     │
-│  confirmation hash/expiry · cross-user NOT_FOUND              │
-├───────────────────────────────┬──────────────────────────────┤
-│ Catalogue: bundled data/*.json│ Mutable state: Store iface   │
-│ 120 restaurants / 3,000 dishes│  MemoryStore (local/demo)    │
-│ sanitised at load             │  PgStore via DATABASE_URL    │
-│                               │  (Vercel/Neon, serverless)   │
-└───────────────────────────────┴──────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph clients["Clients"]
+        WEB["Genie web chat UI"]
+        EXT["Claude Desktop / Cursor / MCP Inspector"]
+        HID["Hidden tests / evals"]
+    end
+    subgraph app["One Next.js app on Vercel — one origin"]
+        CHAT["/api/chat (SSE streaming + tool trace)"]
+        MCP["/mcp (Streamable HTTP, per-user bearer auth)"]
+        EVAL["POST /api/eval/token"]
+        REST["/api/* REST commerce"]
+        AGENT["Genie agent shell<br/>deterministic-first routing"]
+        LLM["LLM fallback parser<br/>Gemini 3.5 Flash-Lite → Cloudflare Workers AI<br/>zod-bounded intent, confidence-gated"]
+        TOOLS["Typed tools — dispatchTool()<br/>zod input/output schemas"]
+        SVC["Commerce service layer (ONE implementation)<br/>search · menu · cart · preview/place · track/cancel"]
+        GUARD["Guardrails in code<br/>allergen · diet · closed · ₹2,000 · budget<br/>confirmation hash/expiry · cross-user NOT_FOUND"]
+    end
+    CAT[("Catalogue: bundled data/*.json<br/>120 restaurants / 3,000 dishes<br/>sanitised at load")]
+    DB[("Mutable state: Store interface<br/>PgStore via DATABASE_URL (Neon Postgres)<br/>MemoryStore for local/demo")]
+
+    WEB -->|SSE chat| CHAT
+    EXT -->|MCP tools/call| MCP
+    HID -->|eval token + MCP| EVAL
+    EVAL --> MCP
+    CHAT --> AGENT
+    AGENT -->|"weak/no signal only"| LLM
+    LLM -->|validated constraints| AGENT
+    AGENT --> TOOLS
+    MCP --> TOOLS
+    REST --> SVC
+    TOOLS --> SVC
+    SVC --> GUARD
+    SVC --> CAT
+    SVC --> DB
 ```
 
 Genie calls the same `dispatchTool()` function an external MCP client's `tools/call`
