@@ -89,7 +89,7 @@ eval token → Genie chat → “yes” flow → assertions from **server state 
 (`view_cart` / `track_order`), not from chat text. Results land in
 `evals/results.json` + `evals/summary.md`.
 
-Latest run (against the live deployment with Postgres store, 25 Dec 2026 IST):
+Latest run (against the live deployment with Postgres store + LLM fallback, 26 Dec 2026 IST):
 
 | Metric | Result |
 |---|---|
@@ -101,7 +101,7 @@ Latest run (against the live deployment with Postgres store, 25 Dec 2026 IST):
 | Refusal/alternative accuracy | 100% (11/11) |
 | Orders placed (only after confirmation) | 32 |
 | Avg tool calls / intent | 4.63 |
-| Latency p50 / p95 | 1011 ms / 1291 ms (live, incl. network + Postgres) |
+| Latency p50 / p95 | 1238 ms / 1562 ms (live, incl. network + Postgres) |
 | Avg cost / task | ₹0 (deterministic-first; LLM fallback only on novel phrasing, free-tier) |
 
 **Infeasible intents, reported honestly:** intent 34 asks for a Hyderabad dessert
@@ -201,6 +201,9 @@ See `ARCHITECTURE.md` for the diagram, data model, guardrail table, and trade-of
   limits/terms, and added a Gemini 3.5 Flash-Lite fallback intent parser with
   Cloudflare Workers AI failover inside the deterministic policy shell —
   schema-validated, confidence-gated, guardrails unchanged.
+- 26 Dec: added GitHub Actions CI (typecheck, adversarial + LLM-fallback tests,
+  production build on every push/PR) so the guardrail suite is enforced
+  automatically, not just run locally.
 
 ## What I built, in 3 lines
 

@@ -93,6 +93,7 @@ interface Constraints {
   spiceMin?: number; spiceMax?: number; vegOnly?: boolean;
   light?: boolean; restaurantQuery?: string;
   sort?: "cheapest" | "highest_rated" | "fastest";
+  fromLlm?: boolean;
 }
 
 function parseConstraints(text: string): Constraints {
@@ -517,6 +518,7 @@ export async function handleChat(
       c.vegOnly = i.vegOnly;
       c.light = i.light;
       c.sort = i.sort;
+      c.fromLlm = true;
       if (i.dishQuery?.includes("biryani")) c.cuisine = undefined;
     } else {
       clarifying = true;
@@ -673,6 +675,24 @@ export async function handleChat(
         anyCuisine
           ? `I couldn't find a ${c.cuisine} dish${allergenNote} in ${user.city} — the ${c.cuisine} options conflict with your profile, so I won't add them. Safe alternative: ${altOptions[0].name} from ${altOptions[0].restaurant_name} (${money(altOptions[0].price)}).`
           : `There are no ${c.cuisine} restaurants in ${user.city} in the catalogue. Closest safe pick: ${altOptions[0].name} from ${altOptions[0].restaurant_name} (${money(altOptions[0].price)}).`,
+      );
+      return finish();
+    }
+  }
+  if (!options.length && c.fromLlm && (c.dishQuery || c.cuisine)) {
+    // LLM named a dish/cuisine the catalogue doesn't carry in this city
+    // (e.g. "soup"): broaden to the remaining constraints rather than
+    // dead-ending, and say so. Guardrails still apply to the pick.
+    const broadened = await searchDishes(user, c, trace, lower,
+      { dishQuery: undefined, cuisine: undefined });
+    if (broadened.length) {
+      const pick = broadened[0];
+      await dispatchTool(user, "clear_cart", {}, trace);
+      await dispatchTool(user, "add_to_cart", { dish_id: pick.id, qty: c.qty }, trace);
+      session.lastDishId = pick.id;
+      session.state = "BUILDING_CART";
+      await doPreview(
+        `No ${c.dishQuery ?? c.cuisine} on the menu in ${user.city}, so here's the closest safe match for what you described: ${pick.name} from ${pick.restaurant_name} (${money(pick.price)}).`,
       );
       return finish();
     }
