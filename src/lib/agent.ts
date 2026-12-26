@@ -684,7 +684,7 @@ export async function handleChat(
     // (e.g. "soup"): broaden to the remaining constraints rather than
     // dead-ending, and say so. Guardrails still apply to the pick.
     const broadened = await searchDishes(user, c, trace, lower,
-      { dishQuery: undefined, cuisine: undefined });
+      { dishQuery: undefined, cuisine: undefined, sort: undefined });
     if (broadened.length) {
       const pick = broadened[0];
       await dispatchTool(user, "clear_cart", {}, trace);
