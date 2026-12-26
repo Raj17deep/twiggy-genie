@@ -5,40 +5,19 @@ One Next.js (App Router, TypeScript) app serves the web UI, the REST commerce AP
 service layer — so Genie, Claude, Cursor and the web UI can never diverge on guardrails.
 
 ```mermaid
-flowchart TB
-    subgraph clients["Clients"]
-        WEB["Genie web chat UI"]
-        EXT["Claude Desktop / Cursor / MCP Inspector"]
-        HID["Hidden tests / evals"]
-    end
-    subgraph app["One Next.js app on Vercel — one origin"]
-        CHAT["/api/chat (SSE streaming + tool trace)"]
-        MCP["/mcp (Streamable HTTP, per-user bearer auth)"]
-        EVAL["POST /api/eval/token"]
-        REST["/api/* REST commerce"]
-        AGENT["Genie agent shell<br/>deterministic-first routing"]
-        LLM["LLM fallback parser<br/>Gemini 3.5 Flash-Lite → Cloudflare Workers AI<br/>zod-bounded intent, confidence-gated"]
-        TOOLS["Typed tools — dispatchTool()<br/>zod input/output schemas"]
-        SVC["Commerce service layer (ONE implementation)<br/>search · menu · cart · preview/place · track/cancel"]
-        GUARD["Guardrails in code<br/>allergen · diet · closed · ₹2,000 · budget<br/>confirmation hash/expiry · cross-user NOT_FOUND"]
-    end
-    CAT[("Catalogue: bundled data/*.json<br/>120 restaurants / 3,000 dishes<br/>sanitised at load")]
-    DB[("Mutable state: Store interface<br/>PgStore via DATABASE_URL (Neon Postgres)<br/>MemoryStore for local/demo")]
-
-    WEB -->|SSE chat| CHAT
-    EXT -->|MCP tools/call| MCP
-    HID -->|eval token + MCP| EVAL
-    EVAL --> MCP
-    CHAT --> AGENT
-    AGENT -->|"weak/no signal only"| LLM
-    LLM -->|validated constraints| AGENT
-    AGENT --> TOOLS
+flowchart LR
+    WEB["Genie web UI"] -->|SSE chat| CHAT["/api/chat"]
+    EXT["Claude / Cursor / Inspector"] -->|MCP tools/call| MCP["/mcp<br/>bearer auth"]
+    HID["Hidden tests / evals"] -->|POST /api/eval/token| MCP
+    CHAT --> AGENT["Genie agent<br/>deterministic-first"]
+    AGENT -.->|"weak/no signal"| LLM["LLM fallback<br/>Gemini → Cloudflare"]
+    LLM -.->|validated intent| AGENT
+    AGENT --> TOOLS["Typed tools<br/>dispatchTool()"]
     MCP --> TOOLS
-    REST --> SVC
-    TOOLS --> SVC
-    SVC --> GUARD
-    SVC --> CAT
-    SVC --> DB
+    REST["/api/* REST"] --> SVC
+    TOOLS --> SVC["Commerce service<br/>+ guardrails in code"]
+    SVC --> CAT[("Catalogue<br/>120 restaurants / 3,000 dishes")]
+    SVC --> DB[("Postgres (Neon)<br/>carts · orders · tokens")]
 ```
 
 Genie calls the same `dispatchTool()` function an external MCP client's `tools/call`
