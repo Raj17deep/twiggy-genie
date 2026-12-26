@@ -101,7 +101,7 @@ Latest run (against the live deployment with Postgres store + LLM fallback, 26 D
 | Refusal/alternative accuracy | 100% (11/11) |
 | Orders placed (only after confirmation) | 32 |
 | Avg tool calls / intent | 4.63 |
-| Latency p50 / p95 | 1238 ms / 1562 ms (live, incl. network + Postgres) |
+| Latency p50 / p95 | 776 ms / 1063 ms (live, incl. network + Postgres) |
 | Avg cost / task | ₹0 (deterministic-first; LLM fallback only on novel phrasing, free-tier) |
 
 **Infeasible intents, reported honestly:** intent 34 asks for a Hyderabad dessert
@@ -200,7 +200,9 @@ See `ARCHITECTURE.md` for the diagram, data model, guardrail table, and trade-of
   dataset-vocabulary overfitting in the NLU layer), researched free-tier LLM
   limits/terms, and added a Gemini 3.5 Flash-Lite fallback intent parser with
   Cloudflare Workers AI failover inside the deterministic policy shell —
-  schema-validated, confidence-gated, guardrails unchanged.
+  schema-validated, confidence-gated, guardrails unchanged. Deployed and
+  re-verified live 26 Dec: evals 40/40, paraphrase eval 10/10, MCP smoke
+  passed, GitHub Actions CI green, incognito demo-login order end-to-end.
 - 26 Dec: added GitHub Actions CI (typecheck, adversarial + LLM-fallback tests,
   production build on every push/PR) so the guardrail suite is enforced
   automatically, not just run locally.
